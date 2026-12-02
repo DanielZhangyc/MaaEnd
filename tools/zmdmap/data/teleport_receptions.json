@@ -1,0 +1,50 @@
+{
+    "version": "1.7.2+12026241-3",
+    "sha256": "03253a253f8ac17197ce3edbbe406f00b66ed212f642adc0352830bfd4644fd0",
+    "points": [
+        {
+            "id": "9800000031",
+            "teleport_id": "TpForMap_ent_9800000031",
+            "map": "base01",
+            "level": "base01_lv001",
+            "u": 141.532,
+            "v": 191.708,
+            "area_names": {
+                "zh_cn": "会客室",
+                "zh_tw": "會客室",
+                "en_us": "Reception Room",
+                "ja_jp": "応接室",
+                "ko_kr": "응접실"
+            }
+        },
+        {
+            "id": "25800050017",
+            "teleport_id": "TpForMap_ent_25800050017",
+            "map": "base01",
+            "level": "base01_lv003",
+            "u": 141.532,
+            "v": 191.708,
+            "area_names": {
+                "zh_cn": "会客室",
+                "zh_tw": "會客室",
+                "en_us": "Reception Room",
+                "ja_jp": "応接室",
+                "ko_kr": "응접실"
+            }
+        }
+    ],
+    "maps": {
+        "base01": {
+            "zone": "base01",
+            "zone_id": 3,
+            "size": [
+                384,
+                384
+            ],
+            "sx": 0.75,
+            "tx": 192.0,
+            "sy": 0.75,
+            "ty": 192.0
+        }
+    }
+}

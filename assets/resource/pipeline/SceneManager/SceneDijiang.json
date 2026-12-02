@@ -57,15 +57,6 @@
             "__ScenePrivateMapAnyEnterMapDijiangSuccess"
         ]
     },
-    "__ScenePrivateMapAnyEnterMapDijiangSuccess": {
-        "desc": "在地图界面，成功进入帝江号地图",
-        "recognition": "And",
-        "all_of": [
-            "InMapDijiang"
-        ],
-        "pre_delay": 0,
-        "post_delay": 0
-    },
     "__ScenePrivateMapDijiangEnterTeleport": {
         "desc": "在帝江号地图界面，随机选择一个传送点进入",
         "recognition": {

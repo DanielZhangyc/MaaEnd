@@ -158,7 +158,7 @@ SceneManager 使用 MaaFramework 的 `[JumpBack]` 机制，将场景接口组织
 
 ## 协议传送点接口
 
-各协议传送点的入口统一命名为 `SceneEnterWorld<大区><子区域><地名>`：地名取该点所在区域的英文名，例如 `SceneEnterWorldWulingYinglungPassYSTFMainCamp` 是武陵-应龙关-应龙主营；同一子区域里地名相同的几个点再加 `North` / `South` / `East` / `West` 区分。完整列表与说明见 `assets/resource/pipeline/Interface/SceneTeleportAnchor.json`，由 `pnpm generate:SceneTeleport` 生成；四号谷地源石研究园、矿脉源区、供能高地的部分入口仍写在 `Interface/SceneValleyIV.json`。
+协议传送点的入口命名为 `SceneEnterWorld<大区><子区域><地名>`，地名取该点所在区域的英文名。例如 `SceneEnterWorldWulingYinglungPassYSTFMainCamp` 是武陵-应龙关-应龙主营。同一子区域内的同名点以 `North` / `South` / `East` / `West` 区分。`pnpm generate:SceneTeleport` 根据 zmdmap 的数据生成协议传送点、基建核心和据点的图标传送入口。完整列表见 `assets/resource/pipeline/Interface/SceneTeleportAnchor.json`。
 
 下表列出进入各子区域地图的入口与核心区等其它传送入口。
 

@@ -1,0 +1,8 @@
+{
+    "template": "match-template.json",
+    "data": "match-data.mjs",
+    "outputDir": "../../../../assets/resource/pipeline/SceneManager",
+    "outputFile": "SceneTeleportDijiang.json",
+    "format": true,
+    "merged": true
+}

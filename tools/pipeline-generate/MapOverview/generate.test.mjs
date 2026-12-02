@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 
 import {parseJsonc} from "../jsonc.mjs";
+import {overviewLevels} from "../SceneTeleport/map-levels.mjs";
 import {buildPipeline, collectReferences, extractClicks, nodeName, successName, updatePipeline} from "./generate.mjs";
+import {buildMapScenes} from "./map-scenes.mjs";
 
 function sourceFixture() {
     return {
@@ -327,4 +329,73 @@ test("本文件手写流程仍有引用时拒绝删除，解除引用后正常�
         updated[successName("region01", "map01_lv001")],
         complete.successes[successName("region01", "map01_lv001")],
     );
+});
+
+test("有总览入口和底图的地图生成标题确认及传送入口", () => {
+    const overview = {
+        region02: {
+            name: "武陵",
+            area: {
+                map02_lv011: {
+                    click: [
+                        237,
+                        513,
+                    ],
+                },
+                indie_dg016: {
+                    click: [
+                        878,
+                        529,
+                    ],
+                },
+            },
+        },
+    };
+    const anchors = {
+        levels: {
+            map02_lv011: {names: {zh_cn: "旧水坝", en_us: "Old Dam"}},
+            indie_dg016: {names: {zh_cn: "遂明", en_us: "Suiming"}},
+            indie_dg007: {names: {zh_cn: "首墩内部", en_us: "Marker Stone Interiors"}},
+        },
+        anchors: [
+            {level: "map02_lv011", map: "map02"},
+            {level: "indie_dg016", map: "indie_dg016"},
+            {level: "indie_dg007", map: "indie_dg007"},
+        ],
+        maps: {map02: {zone: "map02base"}, indie_dg016: {zone: "indie_dg016"}, indie_dg007: {zone: "indie_dg007"}},
+    };
+    const config = {regions: {Wuling: {name: "武陵", map: "map02", overview: "region02"}}, levels: {}};
+    const maps = overviewLevels(overview, anchors, {points: [], levels: {}, maps: {}}, config);
+    assert.deepEqual(
+        maps.map(({prefix}) => prefix),
+        [
+            "WulingSuiming",
+            "WulingOldDam",
+        ],
+    );
+    assert.equal(maps[0].level.map, "indie_dg016");
+    const {interfaces, scenes} = buildMapScenes(maps);
+    const confirm = successName("region02", "map02_lv011");
+    assert.deepEqual(scenes[confirm].all_of, ["InMapWulingOldDam"]);
+    assert.equal(scenes[confirm].enabled, undefined);
+    const title = new RegExp(interfaces.InMapWulingOldDam.all_of[1].expected[0]);
+    assert.match("武陵 旧水坝  ", title);
+    assert.doesNotMatch("旧水坝内部", title);
+    assert.ok(interfaces.SceneEnterMapWulingOldDam.next.includes("__ScenePrivateMapAnyEnterMapWulingOldDam"));
+    assert.equal(scenes.__ScenePrivateMapOverviewEnterMapWulingOldDam.next.at(-1), nodeName("region02", "map02_lv011"));
+    assert.deepEqual(scenes.__ScenePrivateMapWulingOldDamEnterWorldAnchorWithPick.all_of, ["InMapWulingOldDam"]);
+    assert.equal(interfaces.InMapWulingMarkerStoneInteriors, undefined);
+});
+
+test("已迁移的确认规则替换禁用占位，保留其他手写确认", () => {
+    const generated = buildPipeline(sourceFixture(), levels);
+    const migrate = successName("region01", "map01_lv001");
+    const keep = successName("region01", "map01_lv002");
+    const old = {...generated.successes, [keep]: {recognition: "OCR", expected: ["手写标题"]}};
+    const managed = {[migrate]: {recognition: "And", all_of: ["InMapValleyIVTheHub"]}};
+    const updated = updatePipeline(JSON.stringify(old), generated, new Set(), [], managed);
+    assert.deepEqual(parseJsonc(updated)[migrate], managed[migrate]);
+    assert.deepEqual(parseJsonc(updated)[keep], old[keep]);
+    assert.equal(updatePipeline(updated, generated, new Set(), [], managed), updated);
+    assert.throws(() => updatePipeline(updated, generated, new Set([migrate]), [], managed), /重复定义/);
 });

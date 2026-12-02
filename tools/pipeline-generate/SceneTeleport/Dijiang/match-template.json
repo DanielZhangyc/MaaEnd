@@ -1,0 +1,30 @@
+{
+    "__ScenePrivateMapUnknownEnterWorldDijiang${Slot}Try${Try}": {
+        "desc": "在地图界面找锚点",
+        "recognition": "TemplateMatch",
+        "roi": [
+            100,
+            100,
+            1080,
+            520
+        ],
+        "template": [
+            "SceneManager/MapDijiang/Dijiang${Slot}${View}.png"
+        ],
+        "threshold": 0.9,
+        "action": "Click",
+        "target_offset": "${Offset}",
+        "post_wait_freezes": {
+            "time": 200,
+            "target": [
+                -100,
+                0,
+                100,
+                100
+            ]
+        },
+        "next": [
+            "__ScenePrivateMapTeleportConfirmWithSwipeAnchorClear"
+        ]
+    }
+}

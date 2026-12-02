@@ -2,13 +2,29 @@
     "regions": {
         "ValleyIV": {
             "map": "map01",
-            "zone": "ValleyIV",
+            "overview": "region01",
             "name": "四号谷地"
         },
         "Wuling": {
             "map": "map02",
-            "zone": "Wuling",
+            "overview": "region02",
             "name": "武陵"
+        }
+    },
+    "core_entries": {
+        "map02_lv002": {
+            "node": "Core",
+            "entry": "CoreIcon",
+            "rate_limit": 1000
+        },
+        "stm_hongs_2": {
+            "node": "Core",
+            "entry": "CoreIcon",
+            "rate_limit": 1000
+        },
+        "stm_tundra_2": {
+            "node": "Infra",
+            "entry": "Infra"
         }
     },
     "levels": {
@@ -212,6 +228,31 @@
                 "FlyingWhitePeak": "37900000015",
                 "MeanderingHike": "37900000291",
                 "RaintapGrottoSouth": "37900000296"
+            }
+        },
+        "indie_dg016": {
+            "region": "Wuling",
+            "sub_region": "Suiming",
+            "map": "indie_dg016",
+            "generated_map": true,
+            "anchors": {
+                "SuimingCityCenter": "46300000019",
+                "BlightMonitoringZone": "46300000135",
+                "SuimingCitySuburbs": "46300000166"
+            }
+        },
+        "map02_lv011": {
+            "region": "Wuling",
+            "sub_region": "OldDam",
+            "generated_map": true,
+            "anchors": {
+                "AbandonedWorkShacks": "42200020002",
+                "MaintenanceCorridor": "42200020006",
+                "EnergyFloorTop": "42200020059",
+                "FunctionalAreaUF": "42200020060",
+                "OfficesUF": "42200020063",
+                "ConstructionFloorInteriors": "42200021014",
+                "DamCrest": "42200021156"
             }
         }
     }

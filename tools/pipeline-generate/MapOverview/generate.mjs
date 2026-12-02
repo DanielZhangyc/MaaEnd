@@ -6,10 +6,13 @@ import {applyEdits, createScanner, modify, parseTree, SyntaxKind} from "jsonc-pa
 import {format, resolveConfig} from "prettier";
 
 import {parseJsonc, readJsonc} from "../jsonc.mjs";
-import {dataDir, repoRoot} from "../utils/paths.mjs";
+import {overviewLevels, readMapOverview} from "../SceneTeleport/map-levels.mjs";
+import {readAnchorsConfig, readTeleportAnchors, readTeleportCores} from "../SceneTeleport/model.mjs";
+import {repoRoot} from "../utils/paths.mjs";
+import {buildMapScenes} from "./map-scenes.mjs";
 
-const region3dPath = resolve(dataDir, "region3d.json");
 const outputPath = resolve(repoRoot, "assets/resource/pipeline/SceneManager/SceneMapOverview.json");
+const interfacePath = resolve(repoRoot, "assets/resource/pipeline/Interface/SceneMapRegions.json");
 const nodePrefix = "__ScenePrivateMapOverview";
 const placeholderHint = "待实现地图成功确认，实现后启用";
 
@@ -156,7 +159,13 @@ export function collectReferences(nodes, path) {
     return references;
 }
 
-export function updatePipeline(text, {clicks, successes}, externalNames, externalReferences = []) {
+export function updatePipeline(
+    text,
+    {clicks, successes},
+    externalNames,
+    externalReferences = [],
+    generatedScenes = {},
+) {
     const existing = parseJsonc(text, outputPath);
     const removed = new Set(
         Object.keys(existing).filter((name) => name.startsWith(`${nodePrefix}_`) && !Object.hasOwn(clicks, name)),
@@ -181,7 +190,7 @@ export function updatePipeline(text, {clicks, successes}, externalNames, externa
         name,
         node,
     ] of Object.entries(clicks)) {
-        // 新点击节点插在手写节点之前，Success 始终留在文件尾部，内容和注释均不覆盖。
+        // 点击节点保持集中在文件顶部，确认和进入流程在后面。
         text = applyEdits(
             text,
             modify(text, [name], node, {
@@ -197,8 +206,15 @@ export function updatePipeline(text, {clicks, successes}, externalNames, externa
         next,
         node,
     ] of Object.entries(successes)) {
-        if (externalNames.has(next) || Object.hasOwn(existing, next)) continue;
+        if (externalNames.has(next) || Object.hasOwn(existing, next) || Object.hasOwn(generatedScenes, next)) continue;
         text = applyEdits(text, modify(text, [next], node, options));
+    }
+    for (const [
+        name,
+        node,
+    ] of Object.entries(generatedScenes)) {
+        if (externalNames.has(name)) throw new Error(`[MapOverview] 其他文件中已有 ${name}，请检查重复定义`);
+        text = applyEdits(text, modify(text, [name], node, options));
     }
     return text;
 }
@@ -219,7 +235,7 @@ function collectExternalNodes() {
     for (const entry of readdirSync(pipelineDir, {recursive: true, withFileTypes: true})) {
         if (!entry.isFile() || !/\.jsonc?$/.test(entry.name)) continue;
         const path = resolve(entry.parentPath, entry.name);
-        if (path === outputPath) continue;
+        if (path === outputPath || path === interfacePath) continue;
         const nodes = readJsonc(path);
         for (const name of Object.keys(nodes)) names.add(name);
         references.push(...collectReferences(nodes, relative(repoRoot, path)));
@@ -246,13 +262,23 @@ async function main() {
         throw new Error("用法: node tools/pipeline-generate/MapOverview/generate.mjs");
     }
     // 下载、版本和指纹校验由统一的 zmdmap fetch 命令负责，这里只读取入库后的地区总览数据。
-    const clicks = extractClicks(readJsonc(region3dPath));
-    const {levels} = readJsonc(resolve(dataDir, "teleport_anchors.json"));
-    const nodes = buildPipeline(clicks, levels);
+    const clicks = extractClicks(readMapOverview());
+    const anchors = readTeleportAnchors();
+    const cores = readTeleportCores();
+    const nodes = buildPipeline(clicks, {...cores.levels, ...anchors.levels});
+    const shipName = anchors.levels.base01_lv001?.names?.zh_cn;
+    if (!shipName) throw new Error("[MapOverview] 帝江号缺少关卡名称");
+    const {interfaces, scenes} = buildMapScenes(overviewLevels(clicks, anchors, cores, readAnchorsConfig()), shipName);
     const external = collectExternalNodes();
-    const output = updatePipeline(readOutput(), nodes, external.names, external.references);
+    for (const name of Object.keys(interfaces)) {
+        if (external.names.has(name)) throw new Error(`[MapOverview] 其他文件中已有 ${name}，请检查重复定义`);
+    }
+    const output = updatePipeline(readOutput(), nodes, external.names, external.references, scenes);
+    await writeText(interfacePath, JSON.stringify(interfaces, null, 4));
     await writeText(outputPath, output);
-    console.log(`[MapOverview] 已生成 ${Object.keys(nodes.clicks).length} 个点击节点：${outputPath}`);
+    console.log(
+        `[MapOverview] 已生成 ${Object.keys(nodes.clicks).length} 个总览点击节点、${Object.keys(interfaces).length} 个地图接口`,
+    );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

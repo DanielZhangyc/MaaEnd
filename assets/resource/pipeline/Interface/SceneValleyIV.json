@@ -68,18 +68,5 @@
             "__ScenePrivateMapAnyEnterWorldValleyIVTheHub",
             "[JumpBack]SceneEnterMapAny"
         ]
-    },
-    "SceneEnterWorldValleyIVOriginiumScienceParkInfra": {
-        "desc": "从任意界面进入四号谷地-源石研究园-基建前站大世界",
-        "pre_delay": 0,
-        "anchor": {
-            "__ScenePrivateMapTeleportPickAnchor": "__ScenePrivateMapValleyIVOriginiumScienceParkEnterWorldValleyIVOriginiumScienceParkInfra"
-        },
-        "post_delay": 0,
-        "rate_limit": 0,
-        "next": [
-            "__ScenePrivateMapValleyIVOriginiumScienceParkEnterWorldAnchorWithPick",
-            "[JumpBack]SceneEnterMapValleyIVOriginiumSciencePark"
-        ]
     }
 }
