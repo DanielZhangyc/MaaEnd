@@ -6,6 +6,8 @@
     "controller.CloudADB.label": "云终末地(ADB)(测试版)",
     "controller.CloudWeb.description": "用于云终末地网页版，在 MaaEnd 自带的网页外壳中运行，支持后台。需要先在外壳窗口中登录并进入游戏。正在测试中。",
     "controller.CloudWeb.label": "云终末地(网页)(测试版)",
+    "controller.FineWine-Background.description": "用于 macOS FineWine/Pinion 后台运行 PC 端终末地。通过 ScreenCaptureKit 裁剪捕获 16:9 画面并经 winemac.drv 注入纯 Win32 VK 键鼠及 3D 相对视角位移。请保持游戏为 16:9 窗口模式并在当前桌面空间不最小化（可被其他窗口遮挡）。",
+    "controller.FineWine-Background.label": "macOS FineWine 后台窗口",
     "controller.Linux-Gamescope.description": "适用于 Gamescope",
     "controller.Linux-Gamescope.label": "Linux端-Gamescope",
     "controller.Linux-ScreenCast.description": "建议仅在 wlroots 和 gamescope 无法使用时替代。需要游戏在显示器上全屏运行；需要用户拥有 input 权限。",

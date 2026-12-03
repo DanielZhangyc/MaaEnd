@@ -9,6 +9,7 @@
                 "open_world"
             ],
             "controller": [
+                "FineWine-Background",
                 "Linux-Gamescope",
                 "Linux-ScreenCast",
                 "Linux-Wlroots",

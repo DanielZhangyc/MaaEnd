@@ -1,0 +1,61 @@
+name: FineWine macOS arm64 Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2-finewine.1)'
+        required: true
+        type: string
+      maafw_tag:
+        description: 'Optional MaaFramework release tag from DanielZhangyc/MaaFramework (defaults to latest)'
+        required: false
+        type: string
+  push:
+    tags:
+      - '*-finewine*'
+
+permissions:
+  contents: write
+
+jobs:
+  package-finewine-overlay:
+    runs-on: macos-15
+    steps:
+      - name: Checkout MaaEnd
+        uses: actions/checkout@v4
+
+      - name: Verify FineWine-Background assets
+        run: python3 tools/inject_finewine_controller.py --check
+
+      - name: Download FineWine MaaFramework runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p dist/maafw
+          if [ -n "${{ inputs.maafw_tag }}" ]; then
+            gh release download "${{ inputs.maafw_tag }}" --repo DanielZhangyc/MaaFramework --pattern "MAA-macos-aarch64-*-finewine*.zip" -O maafw.zip
+          else
+            gh release download --repo DanielZhangyc/MaaFramework --pattern "MAA-macos-aarch64-*-finewine*.zip" -O maafw.zip
+          fi
+          unzip -q maafw.zip -d dist/maafw_unpack
+          cp -R dist/maafw_unpack/bin/* dist/maafw/
+
+      - name: Package & Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          STAGE="dist/MaaEnd-FineWine-${TAG}-macos-arm64"
+          mkdir -p "$STAGE/assets/locales" "$STAGE/maafw"
+          cp assets/interface.json "$STAGE/assets/"
+          cp -R assets/locales/interface "$STAGE/assets/locales/"
+          cp -R assets/tasks "$STAGE/assets/"
+          cp -R dist/maafw/* "$STAGE/maafw/"
+          cp tools/inject_finewine_controller.py "$STAGE/"
+          ASSET="MaaEnd-FineWine-${TAG}-macos-arm64.tar.gz"
+          tar -czf "$ASSET" -C dist "MaaEnd-FineWine-${TAG}-macos-arm64"
+          gh release create "$TAG" "$ASSET" \
+            --title "MaaEnd ${TAG} (macOS arm64 FineWine)" \
+            --notes "MaaEnd FineWine-Background assets (pure Win32 VK, without resource_macos) + matching macOS arm64 MaaFramework runtime (libMaaMacOSControlUnit.dylib + libfinewine_bridge.dylib)." \
+            || gh release upload "$TAG" "$ASSET" --clobber
