@@ -1,0 +1,72 @@
+name: FineWine Sync Upstream (Zero-Conflict Asset Injection)
+
+on:
+  schedule:
+    - cron: '45 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only verify injection without pushing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout finewine branch
+        uses: actions/checkout@v4
+        with:
+          ref: finewine
+          fetch-depth: 0
+
+      - name: Sync upstream/v2 and re-inject FineWine-Background
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/MaaEnd/MaaEnd.git
+          git fetch upstream v2 --tags
+
+          ORIG_HEAD="$(git rev-parse HEAD)"
+
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            gh api -X POST "repos/${{ github.repository }}/merge-upstream" -f branch="v2" \
+              || echo "Warning: merge-upstream for v2 skipped (non-fatal)"
+          fi
+
+          if git merge-base --is-ancestor upstream/v2 HEAD; then
+            echo "finewine already includes latest upstream/v2."
+            python3 tools/inject_finewine_controller.py --check
+            exit 0
+          fi
+
+          # Preserve our tiny maintained overlay and re-apply cleanly on top of upstream/v2
+          OVERLAY_TMP="$(mktemp -d)"
+          cp tools/inject_finewine_controller.py "$OVERLAY_TMP/"
+
+          git checkout -B finewine-sync upstream/v2
+          cp "$OVERLAY_TMP/inject_finewine_controller.py" tools/inject_finewine_controller.py
+          chmod +x tools/inject_finewine_controller.py
+
+          # Preserve exact .github/workflows tree from ORIG_HEAD so net workflow diff is empty
+          # (GITHUB_TOKEN cannot modify .github/workflows/*).
+          git rm -rf --ignore-unmatch .github/workflows >/dev/null 2>&1 || true
+          git checkout "$ORIG_HEAD" -- .github/workflows
+
+          python3 tools/inject_finewine_controller.py
+          python3 tools/inject_finewine_controller.py --check
+
+          git add tools/inject_finewine_controller.py assets/
+          UPSTREAM_SHA="$(git rev-parse --short upstream/v2)"
+          git commit -m "feat(finewine): inject FineWine-Background on upstream/v2 (${UPSTREAM_SHA})"
+
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            git push --force-with-lease="refs/heads/finewine:${ORIG_HEAD}" origin finewine-sync:finewine
+          fi
