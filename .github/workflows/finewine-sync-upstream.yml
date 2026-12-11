@@ -1,0 +1,161 @@
+name: FineWine Sync Upstream (Zero-Conflict Asset Injection)
+
+on:
+  schedule:
+    - cron: '20 4 * * *'
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 'Optional upstream tag or branch (defaults to latest stable release)'
+        required: false
+        type: string
+      maafw_tag:
+        description: 'Optional MaaFramework release tag from DanielZhangyc/MaaFramework (defaults to latest)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Only verify injection without pushing or releasing'
+        type: boolean
+        default: false
+      force_release:
+        description: 'Force repackaging and publishing release even if tag already exists'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: finewine-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.sync.outputs.should_release }}
+      release_tag: ${{ steps.sync.outputs.release_tag }}
+      release_ref: ${{ steps.sync.outputs.release_ref }}
+      maafw_tag: ${{ steps.sync.outputs.maafw_tag }}
+    steps:
+      - name: Checkout finewine branch
+        uses: actions/checkout@v4
+        with:
+          ref: finewine
+          fetch-depth: 0
+
+      - name: Sync upstream release and re-inject FineWine-Background
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/MaaEnd/MaaEnd.git
+          git fetch upstream v2 --tags
+
+          ORIG_HEAD="$(git rev-parse HEAD)"
+
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            gh api -X POST "repos/${{ github.repository }}/merge-upstream" -f branch="v2" \
+              || echo "Warning: merge-upstream for v2 skipped (non-fatal)"
+          fi
+
+          TARGET="${{ inputs.target_ref }}"
+          if [ -z "$TARGET" ]; then
+            TARGET="$(gh release view --repo MaaEnd/MaaEnd --json tagName --jq '.tagName')"
+          fi
+          TARGET_SHA="$(git rev-parse "${TARGET}^{commit}")"
+          echo "Syncing finewine onto ${TARGET} (${TARGET_SHA})"
+
+          MAAFW_TAG="${{ inputs.maafw_tag }}"
+          if [ -z "$MAAFW_TAG" ]; then
+            MAAFW_TAG="$(gh release view --repo DanielZhangyc/MaaFramework --json tagName --jq '.tagName')"
+          fi
+          echo "Paired MaaFramework release: ${MAAFW_TAG}"
+
+          FINAL_HEAD="$ORIG_HEAD"
+          PARENT_SHA="$(git rev-parse HEAD^)"
+          if [ "$PARENT_SHA" = "$TARGET_SHA" ] && python3 tools/inject_finewine_controller.py --check; then
+            echo "finewine is already cleanly injected on ${TARGET}."
+          else
+            # Preserve our tiny maintained overlay and re-apply cleanly on top of TARGET_SHA
+            OVERLAY_TMP="$(mktemp -d)"
+            cp tools/inject_finewine_controller.py "$OVERLAY_TMP/"
+
+            git checkout -B finewine-sync "$TARGET_SHA"
+            cp "$OVERLAY_TMP/inject_finewine_controller.py" tools/inject_finewine_controller.py
+            chmod +x tools/inject_finewine_controller.py
+
+            # Preserve exact .github/workflows tree from ORIG_HEAD so net workflow diff is empty
+            # (GITHUB_TOKEN cannot modify .github/workflows/*).
+            git rm -rf --ignore-unmatch .github/workflows >/dev/null 2>&1 || true
+            git checkout "$ORIG_HEAD" -- .github/workflows
+
+            python3 tools/inject_finewine_controller.py
+            python3 tools/inject_finewine_controller.py --check
+
+            git add tools/inject_finewine_controller.py assets/
+            UPSTREAM_SHA="$(git rev-parse --short "$TARGET_SHA")"
+            git commit -m "feat(finewine): inject FineWine-Background on ${TARGET} (${UPSTREAM_SHA})"
+            FINAL_HEAD="$(git rev-parse HEAD)"
+
+            if [ "${{ inputs.dry_run }}" != "true" ]; then
+              git push --force-with-lease="refs/heads/finewine:${ORIG_HEAD}" origin finewine-sync:finewine
+            fi
+          fi
+
+          case "$TARGET" in
+            finewine-*) RELEASE_TAG="$TARGET" ;;
+            v*) RELEASE_TAG="finewine-${TARGET}" ;;
+            *) RELEASE_TAG="finewine-${TARGET//\//-}-$(git rev-parse --short "$TARGET_SHA")" ;;
+          esac
+
+          SHOULD_RELEASE="false"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "dry_run=true: skipping release."
+          elif [ "${{ inputs.force_release }}" = "true" ]; then
+            SHOULD_RELEASE="true"
+            echo "force_release=true: will publish ${RELEASE_TAG}."
+          else
+            if EXISTING_BODY="$(gh release view "$RELEASE_TAG" --json body --jq '.body' 2>/dev/null)"; then
+              if printf '%s' "$EXISTING_BODY" | grep -q '<!-- finewine-commit:'; then
+                if ! printf '%s' "$EXISTING_BODY" | grep -q "<!-- finewine-commit: ${FINAL_HEAD} -->"; then
+                  SHOULD_RELEASE="true"
+                  echo "Release ${RELEASE_TAG} commit changed; will repackage and update."
+                elif ! printf '%s' "$EXISTING_BODY" | grep -q "<!-- finewine-maafw: ${MAAFW_TAG} -->"; then
+                  END_UTILS="$(git rev-parse "${FINAL_HEAD}:agent/cpp-algo/MaaUtils" 2>/dev/null || true)"
+                  FW_UTILS="$(gh api "repos/DanielZhangyc/MaaFramework/contents/source/MaaUtils?ref=${MAAFW_TAG}" --jq '.sha' 2>/dev/null || true)"
+                  if [ -n "$END_UTILS" ] && [ "$END_UTILS" = "$FW_UTILS" ]; then
+                    SHOULD_RELEASE="true"
+                    echo "Release ${RELEASE_TAG} MaaFramework updated (${MAAFW_TAG}) with matching MaaUtils (${END_UTILS}); will repackage."
+                  else
+                    echo "Warning: ${MAAFW_TAG} MaaUtils (${FW_UTILS:-unknown}) differs from ${TARGET} MaaUtils (${END_UTILS:-unknown}); keeping existing ${RELEASE_TAG} release."
+                  fi
+                else
+                  echo "Release ${RELEASE_TAG} is already up-to-date (${FINAL_HEAD}, ${MAAFW_TAG})."
+                fi
+              else
+                echo "Release ${RELEASE_TAG} already exists (manual release); pass force_release=true to rebuild."
+              fi
+            else
+              SHOULD_RELEASE="true"
+              echo "Release ${RELEASE_TAG} does not exist yet; will package and publish."
+            fi
+          fi
+
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "release_ref=${FINAL_HEAD}" >> "$GITHUB_OUTPUT"
+          echo "maafw_tag=${MAAFW_TAG}" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: sync
+    if: needs.sync.outputs.should_release == 'true'
+    uses: ./.github/workflows/finewine-release.yml
+    with:
+      tag: ${{ needs.sync.outputs.release_tag }}
+      maafw_tag: ${{ needs.sync.outputs.maafw_tag }}
+      ref: ${{ needs.sync.outputs.release_ref }}

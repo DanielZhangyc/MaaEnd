@@ -1,0 +1,120 @@
+name: FineWine macOS arm64 Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. finewine-v3.5.0)'
+        required: true
+        type: string
+      maafw_tag:
+        description: 'Optional MaaFramework release tag from DanielZhangyc/MaaFramework (defaults to latest)'
+        required: false
+        type: string
+      ref:
+        description: 'Git ref or commit SHA to package'
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. finewine-v3.5.0)'
+        required: true
+        type: string
+      maafw_tag:
+        description: 'Optional MaaFramework release tag from DanielZhangyc/MaaFramework (defaults to latest)'
+        required: false
+        type: string
+      ref:
+        description: 'Optional Git ref or commit SHA to package (defaults to triggering ref)'
+        required: false
+        type: string
+  push:
+    tags:
+      - 'finewine-*'
+      - '*-finewine*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: finewine-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package-finewine-overlay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout MaaEnd
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Verify FineWine-Background assets
+        run: python3 tools/inject_finewine_controller.py --check
+
+      - name: Download FineWine MaaFramework runtime
+        id: maafw
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          MAAFW_TAG="${{ inputs.maafw_tag }}"
+          if [ -z "$MAAFW_TAG" ]; then
+            MAAFW_TAG="$(gh release view --repo DanielZhangyc/MaaFramework --json tagName --jq '.tagName')"
+          fi
+          echo "Using MaaFramework release: ${MAAFW_TAG}"
+          mkdir -p dist/maafw
+          gh release download "$MAAFW_TAG" \
+            --repo DanielZhangyc/MaaFramework \
+            --pattern "MAA-macos-aarch64-*finewine*.zip" \
+            -O maafw.zip
+          unzip -q maafw.zip -d dist/maafw_unpack
+          cp -R dist/maafw_unpack/bin/* dist/maafw/
+          test -f dist/maafw/libMaaMacOSControlUnit.dylib
+          test -f dist/maafw/libfinewine_bridge.dylib
+          echo "tag=${MAAFW_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Package & Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VER="${TAG#finewine-}"
+          MAAFW_TAG="${{ steps.maafw.outputs.tag }}"
+          TARGET_COMMIT="$(git rev-parse HEAD)"
+          STAGE="dist/MaaEnd-FineWine-${VER}-macos-arm64"
+          mkdir -p "$STAGE/assets/locales" "$STAGE/maafw"
+          cp assets/interface.json "$STAGE/assets/"
+          cp -R assets/locales/interface "$STAGE/assets/locales/"
+          cp -R assets/tasks "$STAGE/assets/"
+          cp -R dist/maafw/* "$STAGE/maafw/"
+          cp tools/inject_finewine_controller.py "$STAGE/"
+          ASSET="MaaEnd-FineWine-${VER}-macos-arm64.tar.gz"
+          tar -czf "$ASSET" -C dist "MaaEnd-FineWine-${VER}-macos-arm64"
+
+          TITLE="MaaEnd ${TAG} (macOS arm64 FineWine)"
+          NOTES=$(cat <<EOF
+          MaaEnd FineWine-Background overlay assets (pure Win32 VK, without \`resource_macos\`) + matching macOS arm64 MaaFramework runtime (\`libMaaMacOSControlUnit.dylib\` + \`libfinewine_bridge.dylib\`).
+
+          - Paired MaaFramework release: [\`${MAAFW_TAG}\`](https://github.com/DanielZhangyc/MaaFramework/releases/tag/${MAAFW_TAG})
+
+          <!-- finewine-commit: ${TARGET_COMMIT} -->
+          <!-- finewine-maafw: ${MAAFW_TAG} -->
+          EOF
+          )
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/${TAG}" \
+              -f sha="$TARGET_COMMIT" -F force=true >/dev/null 2>&1 || true
+            gh release upload "$TAG" "$ASSET" --repo "${{ github.repository }}" --clobber
+            gh release edit "$TAG" --repo "${{ github.repository }}" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$ASSET" \
+              --repo "${{ github.repository }}" \
+              --target "$TARGET_COMMIT" \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          fi

@@ -6,6 +6,8 @@
     "controller.CloudADB.label": "Cloud Endfield (ADB) (Beta)",
     "controller.CloudWeb.description": "For the Cloud Endfield web version, running in MaaEnd's built-in web shell; works in the background. Log in and enter the game in the shell window first. Currently under testing.",
     "controller.CloudWeb.label": "Cloud Endfield (Web) (Beta)",
+    "controller.FineWine-Background.description": "Connects to the Endfield PC client on macOS via the FineWine background automation bridge (ScreenCaptureKit + winemac.drv IPC) using pure Win32 VK keycodes without resource_macos; supports same-Space occluded background capture and 3D relative camera movement.",
+    "controller.FineWine-Background.label": "FineWine Background (macOS)",
     "controller.Linux-Gamescope.description": "For Gamescope.",
     "controller.Linux-Gamescope.label": "Linux-Gamescope",
     "controller.Linux-ScreenCast.description": "Recommended only as a fallback when wlroots and Gamescope are unavailable. The game must run fullscreen on the display; the user needs input permissions.",
