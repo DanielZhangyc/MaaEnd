@@ -2,6 +2,18 @@
     "option": {
         "KeymapGeneral": {
             "type": "hotkey",
+            "controller": [
+                "Win32-Front",
+                "CloudWeb",
+                "ADB",
+                "CloudADB",
+                "PlayCover",
+                "Linux-Gamescope",
+                "Linux-ScreenCast",
+                "Linux-Wlroots",
+                "MacOS-Front",
+                "MacOS-Background"
+            ],
             "label": "$option.KeymapGeneral.label",
             "hotkeys": [
                 {
@@ -67,6 +79,18 @@
         },
         "KeymapFight": {
             "type": "hotkey",
+            "controller": [
+                "Win32-Front",
+                "CloudWeb",
+                "ADB",
+                "CloudADB",
+                "PlayCover",
+                "Linux-Gamescope",
+                "Linux-ScreenCast",
+                "Linux-Wlroots",
+                "MacOS-Front",
+                "MacOS-Background"
+            ],
             "label": "$option.KeymapFight.label",
             "hotkeys": [
                 {
