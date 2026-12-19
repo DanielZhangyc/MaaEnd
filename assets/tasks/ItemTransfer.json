@@ -10,6 +10,7 @@
             ],
             "controller": [
                 "CloudWeb",
+                "FineWine-Background",
                 "Linux-Gamescope",
                 "Linux-ScreenCast",
                 "Linux-Wlroots",

@@ -156,6 +156,17 @@
                 "screencap": "ScreenCaptureKit",
                 "input": "PostToPid"
             }
+        },
+        {
+            "name": "FineWine-Background",
+            "label": "$controller.FineWine-Background.label",
+            "description": "$controller.FineWine-Background.description",
+            "type": "MacOS",
+            "macos": {
+                "title_regex": "Endfield",
+                "screencap": "ScreenCaptureKit",
+                "input": "PostToPid"
+            }
         }
     ],
     "resource": [
